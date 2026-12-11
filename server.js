@@ -1,411 +1,387 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Ledger — Business Management & Accounting Suite</title>
-  <style>
-    :root {
-      --bg: #0f172a;
-      --surface: #1e293b;
-      --surface-2: #273549;
-      --border: #334155;
-      --text: #f8fafc;
-      --muted: #94a3b8;
-      --primary: #10b981;
-      --primary-hover: #059669;
-      --accent: #3b82f6;
-      --danger: #ef4444;
-      --radius: 12px;
+const express = require('express');
+const fs = require('fs');
+const path = require('path');
+const crypto = require('crypto');
+const bcrypt = require('bcryptjs');
+const jwt = require('jsonwebtoken');
+const multer = require('multer');
+const cors = require('cors');
+
+const app = express();
+const PORT = process.env.PORT || 3000;
+const JWT_SECRET = process.env.JWT_SECRET || 'ledger_super_admin_secret_2026';
+
+const ADMIN_EMAIL = process.env.ADMIN_EMAIL || 'admin@ledger.local';
+const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || 'LedgerAdmin#2026';
+const ADMIN_NAME = process.env.ADMIN_NAME || 'Super Admin';
+const ADMIN_BUSINESS = process.env.ADMIN_BUSINESS || 'Ledger HQ';
+
+const DATA_DIR = path.join(__dirname, 'data');
+const DB_FILE = path.join(DATA_DIR, 'ledger-store.json');
+
+app.use(cors());
+app.use(express.json({ limit: '15mb' }));
+app.use(express.urlencoded({ extended: true, limit: '15mb' }));
+app.use(express.static(path.join(__dirname, 'public')));
+
+const upload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 8 * 1024 * 1024 }
+});
+
+function newId() {
+  return crypto.randomBytes(12).toString('hex');
+}
+
+function ensureStore() {
+  if (!fs.existsSync(DATA_DIR)) {
+    fs.mkdirSync(DATA_DIR, { recursive: true });
+  }
+  if (!fs.existsSync(DB_FILE)) {
+    const initial = { users: [], records: [] };
+    fs.writeFileSync(DB_FILE, JSON.stringify(initial, null, 2), 'utf8');
+  }
+  const store = readStoreRaw();
+  const normalizedAdminEmail = ADMIN_EMAIL.toLowerCase().trim();
+  if (!store.users.some((u) => u.email === normalizedAdminEmail)) {
+    const passwordHash = bcrypt.hashSync(ADMIN_PASSWORD, 10);
+    store.users.push({
+      _id: newId(),
+      role: 'superadmin',
+      businessName: ADMIN_BUSINESS,
+      fullName: ADMIN_NAME,
+      email: normalizedAdminEmail,
+      passwordHash,
+      currency: 'KES',
+      createdAt: new Date().toISOString()
+    });
+    writeStore(store);
+  }
+}
+
+function readStoreRaw() {
+  try {
+    const raw = fs.readFileSync(DB_FILE, 'utf8');
+    const parsed = JSON.parse(raw);
+    return {
+      users: Array.isArray(parsed.users) ? parsed.users : [],
+      records: Array.isArray(parsed.records) ? parsed.records : []
+    };
+  } catch (e) {
+    return { users: [], records: [] };
+  }
+}
+
+function readStore() {
+  ensureStore();
+  return readStoreRaw();
+}
+
+function writeStore(data) {
+  if (!fs.existsSync(DATA_DIR)) {
+    fs.mkdirSync(DATA_DIR, { recursive: true });
+  }
+  fs.writeFileSync(DB_FILE, JSON.stringify(data, null, 2), 'utf8');
+}
+
+function sanitizeRecord(record) {
+  return {
+    ...record,
+    attachments: (record.attachments || []).map(({ dataBase64, ...rest }) => rest)
+  };
+}
+
+function authMiddleware(req, res, next) {
+  const authHeader = req.headers.authorization || '';
+  const token = authHeader.startsWith('Bearer ') ? authHeader.slice(7) : null;
+  if (!token) return res.status(401).json({ error: 'Authentication required' });
+
+  try {
+    const decoded = jwt.verify(token, JWT_SECRET);
+    req.userId = decoded.userId;
+    next();
+  } catch (err) {
+    return res.status(401).json({ error: 'Invalid or expired session. Please log in again.' });
+  }
+}
+
+app.get('/api/health', (req, res) => {
+  ensureStore();
+  res.json({ status: 'ok', storage: 'local-json-no-mongodb', superAdminEmail: ADMIN_EMAIL });
+});
+
+app.post('/api/auth/register', async (req, res) => {
+  try {
+    const { businessName, fullName, email, password, currency } = req.body || {};
+    if (!businessName || !fullName || !email || !password) {
+      return res.status(400).json({ error: 'Business name, full name, email, and password are required.' });
     }
-    * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; }
-    body { background: var(--bg); color: var(--text); min-height: 100vh; }
-    button { cursor: pointer; border: none; border-radius: 8px; font-weight: 600; transition: 0.15s; }
-    input, select, textarea {
-      width: 100%; padding: 10px 12px; border-radius: 8px; border: 1px solid var(--border);
-      background: var(--bg); color: var(--text); font-size: 14px;
-    }
-    input:focus, select:focus, textarea:focus { outline: 2px solid var(--primary); border-color: transparent; }
-    label { display: block; font-size: 13px; color: var(--muted); margin-bottom: 5px; font-weight: 500; }
 
-    .btn-primary { background: var(--primary); color: #052e16; padding: 10px 16px; }
-    .btn-primary:hover { background: var(--primary-hover); color: #fff; }
-    .btn-secondary { background: var(--surface-2); color: var(--text); padding: 9px 14px; border: 1px solid var(--border); }
-    .btn-secondary:hover { background: var(--border); }
-    .btn-danger { background: rgba(239,68,68,0.15); color: #fca5a5; padding: 7px 10px; border: 1px solid rgba(239,68,68,0.3); }
-    .btn-sm { padding: 6px 10px; font-size: 12px; }
-
-    .landing-nav {
-      display: flex; justify-content: space-between; align-items: center;
-      padding: 18px 6%; border-bottom: 1px solid var(--border); background: rgba(15,23,42,0.95);
-      position: sticky; top: 0; z-index: 20;
-    }
-    .brand { display: flex; align-items: center; gap: 10px; font-size: 22px; font-weight: 800; letter-spacing: -0.5px; }
-    .brand-badge {
-      width: 34px; height: 34px; border-radius: 9px; background: var(--primary); color: #052e16;
-      display: grid; place-items: center; font-weight: 900; font-size: 18px;
-    }
-    .hero {
-      max-width: 1120px; margin: 0 auto; padding: 48px 20px 40px;
-      display: grid; grid-template-columns: 1.15fr 0.85fr; gap: 36px; align-items: center;
-    }
-    @media (max-width: 860px) { .hero { grid-template-columns: 1fr; padding-top: 28px; } }
-    .hero h1 { font-size: clamp(28px, 4vw, 44px); line-height: 1.15; margin-bottom: 16px; }
-    .hero h1 span { color: var(--primary); }
-    .hero p { color: var(--muted); font-size: 16px; line-height: 1.6; margin-bottom: 20px; }
-    .feature-pills { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 20px; }
-    .pill {
-      background: var(--surface); border: 1px solid var(--border); padding: 6px 12px;
-      border-radius: 999px; font-size: 13px; color: #cbd5e1;
-    }
-    .admin-box {
-      background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
-      padding: 16px; margin-bottom: 16px; font-size: 13px; line-height: 1.6;
-    }
-    .admin-box code { background: var(--bg); padding: 2px 6px; border-radius: 4px; color: #6ee7b7; }
-    .auth-card {
-      background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
-      padding: 26px; box-shadow: 0 20px 40px rgba(0,0,0,0.35);
-    }
-    .auth-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 20px; background: var(--bg); padding: 5px; border-radius: 10px; }
-    .auth-tab { padding: 9px; background: transparent; color: var(--muted); border-radius: 7px; }
-    .auth-tab.active { background: var(--surface-2); color: var(--text); }
-    .form-group { margin-bottom: 14px; }
-    .alert { padding: 10px 12px; border-radius: 8px; font-size: 13px; margin-bottom: 14px; display: none; }
-    .alert.error { display: block; background: rgba(239,68,68,0.15); border: 1px solid var(--danger); color: #fecaca; }
-    .alert.info { display: block; background: rgba(59,130,246,0.15); border: 1px solid var(--accent); color: #bfdbfe; }
-
-    .app-shell { display: none; min-height: 100vh; }
-    .sidebar {
-      width: 250px; background: var(--surface); border-right: 1px solid var(--border);
-      padding: 20px 14px; display: flex; flex-direction: column; position: fixed; top: 0; bottom: 0; left: 0;
-      z-index: 30; transition: transform 0.2s;
-    }
-    .nav-list { margin-top: 22px; display: flex; flex-direction: column; gap: 5px; flex: 1; overflow-y: auto; }
-    .nav-item {
-      display: flex; align-items: center; gap: 10px; padding: 11px 12px; border-radius: 9px;
-      background: transparent; color: var(--muted); text-align: left; font-size: 14px; width: 100%;
-    }
-    .nav-item:hover { background: var(--surface-2); color: var(--text); }
-    .nav-item.active { background: rgba(16,185,129,0.15); color: var(--primary); border: 1px solid rgba(16,185,129,0.3); }
-    .main-area { margin-left: 250px; padding: 22px 26px; width: calc(100% - 250px); }
-    .topbar {
-      display: flex; justify-content: space-between; align-items: center; gap: 12px;
-      margin-bottom: 22px; flex-wrap: wrap;
-    }
-    .mobile-menu-btn { display: none; }
-    @media (max-width: 900px) {
-      .sidebar { transform: translateX(-100%); }
-      .sidebar.open { transform: translateX(0); }
-      .main-area { margin-left: 0; width: 100%; padding: 16px; }
-      .mobile-menu-btn { display: inline-flex; }
+    const store = readStore();
+    const normalizedEmail = String(email).toLowerCase().trim();
+    if (store.users.some((u) => u.email === normalizedEmail)) {
+      return res.status(409).json({ error: 'An account with this email already exists. Try logging in instead.' });
     }
 
-    .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 14px; margin-bottom: 24px; }
-    .kpi-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 18px; }
-    .kpi-label { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.5px; }
-    .kpi-val { font-size: 24px; font-weight: 800; margin-top: 6px; }
-    .kpi-sub { font-size: 12px; color: var(--primary); margin-top: 4px; }
+    const passwordHash = await bcrypt.hash(String(password), 10);
+    const user = {
+      _id: newId(),
+      role: 'user',
+      businessName: String(businessName).trim(),
+      fullName: String(fullName).trim(),
+      email: normalizedEmail,
+      passwordHash,
+      currency: currency || 'KES',
+      createdAt: new Date().toISOString()
+    };
 
-    .toolbar {
-      display: flex; justify-content: space-between; align-items: center; gap: 10px;
-      flex-wrap: wrap; margin-bottom: 16px; background: var(--surface); padding: 14px;
-      border-radius: var(--radius); border: 1px solid var(--border);
+    store.users.push(user);
+    writeStore(store);
+
+    const token = jwt.sign({ userId: user._id }, JWT_SECRET, { expiresIn: '14d' });
+    res.status(201).json({
+      token,
+      user: {
+        id: user._id,
+        role: user.role,
+        businessName: user.businessName,
+        fullName: user.fullName,
+        email: user.email,
+        currency: user.currency
+      }
+    });
+  } catch (err) {
+    res.status(500).json({ error: err.message || 'Failed to create account.' });
+  }
+});
+
+app.post('/api/auth/login', async (req, res) => {
+  try {
+    const { email, password } = req.body || {};
+    if (!email || !password) {
+      return res.status(400).json({ error: 'Email and password are required.' });
     }
-    .toolbar-left { display: flex; gap: 10px; flex-wrap: wrap; flex: 1; min-width: 240px; }
-    .toolbar-right { display: flex; gap: 8px; flex-wrap: wrap; }
-    .table-wrap {
-      background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
-      overflow-x: auto;
+
+    const store = readStore();
+    const normalizedEmail = String(email).toLowerCase().trim();
+    const user = store.users.find((u) => u.email === normalizedEmail);
+    if (!user) return res.status(401).json({ error: 'Invalid email or password.' });
+
+    const valid = await bcrypt.compare(String(password), user.passwordHash);
+    if (!valid) return res.status(401).json({ error: 'Invalid email or password.' });
+
+    const token = jwt.sign({ userId: user._id }, JWT_SECRET, { expiresIn: '14d' });
+    res.json({
+      token,
+      user: {
+        id: user._id,
+        role: user.role || 'user',
+        businessName: user.businessName,
+        fullName: user.fullName,
+        email: user.email,
+        currency: user.currency
+      }
+    });
+  } catch (err) {
+    res.status(500).json({ error: err.message || 'Login failed.' });
+  }
+});
+
+app.get('/api/auth/me', authMiddleware, (req, res) => {
+  const store = readStore();
+  const user = store.users.find((u) => u._id === req.userId);
+  if (!user) return res.status(404).json({ error: 'User not found' });
+  const { passwordHash, ...safeUser } = user;
+  res.json({ user: { ...safeUser, id: safeUser._id } });
+});
+
+app.get('/api/dashboard', authMiddleware, (req, res) => {
+  const store = readStore();
+  const userRecords = store.records
+    .filter((r) => r.userId === req.userId)
+    .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
+
+  let cashIn = 0;
+  let cashOut = 0;
+  let stockValue = 0;
+  let totalAssets = 0;
+  let totalLiabilities = 0;
+  let receiptsTotal = 0;
+
+  userRecords.forEach((r) => {
+    if (r.module === 'cashbook') {
+      cashIn += Number(r.amountIn) || 0;
+      cashOut += Number(r.amountOut) || 0;
+    } else if (r.module === 'stock') {
+      stockValue += Number(r.totalValue) || 0;
+    } else if (r.module === 'balancesheet') {
+      if ((r.category || '').toLowerCase().includes('asset') || r.status === 'Asset') {
+        totalAssets += Number(r.totalValue || r.amountIn) || 0;
+      } else {
+        totalLiabilities += Number(r.totalValue || r.amountOut) || 0;
+      }
+    } else if (r.module === 'receipts') {
+      receiptsTotal += Number(r.totalValue || r.amountIn) || 0;
     }
-    table { width: 100%; border-collapse: collapse; font-size: 14px; }
-    th, td { padding: 12px 14px; text-align: left; border-bottom: 1px solid var(--border); vertical-align: middle; }
-    th { background: var(--surface-2); color: var(--muted); font-size: 12px; text-transform: uppercase; }
-    tr:hover td { background: rgba(255,255,255,0.02); }
-    .badge { padding: 3px 9px; border-radius: 999px; font-size: 11px; font-weight: 700; background: var(--surface-2); }
-    .badge-green { background: rgba(16,185,129,0.18); color: #6ee7b7; }
-    .badge-blue { background: rgba(59,130,246,0.18); color: #93c5fd; }
+  });
 
-    .modal-backdrop {
-      position: fixed; inset: 0; background: rgba(0,0,0,0.7); display: none;
-      place-items: center; padding: 16px; z-index: 50; overflow-y: auto;
+  res.json({
+    metrics: {
+      cashBalance: cashIn - cashOut,
+      cashIn,
+      cashOut,
+      stockValue,
+      totalAssets,
+      totalLiabilities,
+      receiptsTotal,
+      totalDocuments: userRecords.length
+    },
+    recent: userRecords.slice(0, 8).map(sanitizeRecord)
+  });
+});
+
+app.get('/api/records', authMiddleware, (req, res) => {
+  const store = readStore();
+  const list = store.records
+    .filter((r) => r.userId === req.userId && (!req.query.module || r.module === req.query.module))
+    .sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')) || new Date(b.createdAt) - new Date(a.createdAt))
+    .map(sanitizeRecord);
+  res.json({ records: list });
+});
+
+app.get('/api/records/:id', authMiddleware, (req, res) => {
+  const store = readStore();
+  const record = store.records.find((r) => r._id === req.params.id && r.userId === req.userId);
+  if (!record) return res.status(404).json({ error: 'Record not found' });
+  res.json({ record });
+});
+
+app.post('/api/records', authMiddleware, upload.array('files', 6), (req, res) => {
+  const body = req.body || {};
+  const attachments = (req.files || []).map((file) => ({
+    _id: newId(),
+    filename: file.originalname,
+    mimetype: file.mimetype,
+    size: file.size,
+    dataBase64: file.buffer.toString('base64'),
+    uploadedAt: new Date().toISOString()
+  }));
+
+  const amountIn = Number(body.amountIn) || 0;
+  const amountOut = Number(body.amountOut) || 0;
+  const quantity = Number(body.quantity) || 0;
+  const unitCost = Number(body.unitCost) || 0;
+  const totalValue =
+    body.totalValue !== undefined && body.totalValue !== ''
+      ? Number(body.totalValue)
+      : body.module === 'stock'
+      ? quantity * unitCost
+      : amountIn || amountOut;
+
+  const now = new Date().toISOString();
+  const record = {
+    _id: newId(),
+    userId: req.userId,
+    module: body.module || 'documents',
+    title: body.title || 'Untitled Entry',
+    reference: body.reference || '',
+    category: body.category || '',
+    date: body.date || now.split('T')[0],
+    status: body.status || 'Active',
+    amountIn,
+    amountOut,
+    quantity,
+    unitCost,
+    totalValue,
+    party: body.party || '',
+    notes: body.notes || '',
+    attachments,
+    createdAt: now,
+    updatedAt: now
+  };
+
+  const store = readStore();
+  store.records.push(record);
+  writeStore(store);
+
+  res.status(201).json({ record: sanitizeRecord(record) });
+});
+
+app.put('/api/records/:id', authMiddleware, upload.array('files', 6), (req, res) => {
+  const store = readStore();
+  const record = store.records.find((r) => r._id === req.params.id && r.userId === req.userId);
+  if (!record) return res.status(404).json({ error: 'Record not found' });
+
+  const body = req.body || {};
+  if (body.module !== undefined) record.module = body.module;
+  if (body.title !== undefined) record.title = body.title;
+  if (body.reference !== undefined) record.reference = body.reference;
+  if (body.category !== undefined) record.category = body.category;
+  if (body.date !== undefined) record.date = body.date;
+  if (body.status !== undefined) record.status = body.status;
+  if (body.amountIn !== undefined) record.amountIn = Number(body.amountIn) || 0;
+  if (body.amountOut !== undefined) record.amountOut = Number(body.amountOut) || 0;
+  if (body.quantity !== undefined) record.quantity = Number(body.quantity) || 0;
+  if (body.unitCost !== undefined) record.unitCost = Number(body.unitCost) || 0;
+  if (body.party !== undefined) record.party = body.party;
+  if (body.notes !== undefined) record.notes = body.notes;
+
+  if (body.totalValue !== undefined && body.totalValue !== '') {
+    record.totalValue = Number(body.totalValue) || 0;
+  } else if (record.module === 'stock') {
+    record.totalValue = record.quantity * record.unitCost;
+  }
+
+  if (req.files && req.files.length > 0) {
+    record.attachments = record.attachments || [];
+    for (const file of req.files) {
+      record.attachments.push({
+        _id: newId(),
+        filename: file.originalname,
+        mimetype: file.mimetype,
+        size: file.size,
+        dataBase64: file.buffer.toString('base64'),
+        uploadedAt: new Date().toISOString()
+      });
     }
-    .modal-backdrop.open { display: grid; }
-    .modal {
-      background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
-      width: 100%; max-width: 640px; padding: 22px; max-height: 92vh; overflow-y: auto;
-    }
-    .modal-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; }
-    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-    @media (max-width: 600px) { .grid-2 { grid-template-columns: 1fr; } }
-    .att-chip {
-      display: inline-flex; align-items: center; gap: 6px; background: var(--bg);
-      border: 1px solid var(--border); padding: 5px 10px; border-radius: 7px; font-size: 12px; margin: 4px 4px 0 0;
-    }
-  </style>
-</head>
-<body>
+  }
 
-  <div id="landingPage">
-    <header class="landing-nav">
-      <div class="brand">
-        <div class="brand-badge">L</div>
-        <span>Ledger</span>
-      </div>
-      <div style="display:flex; gap:10px;">
-        <button type="button" class="btn-secondary" id="navLoginBtn">Log In</button>
-        <button type="button" class="btn-primary" id="navRegisterBtn">Create Account</button>
-      </div>
-    </header>
+  record.updatedAt = new Date().toISOString();
+  writeStore(store);
 
-    <section class="hero">
-      <div>
-        <h1>All Your Business <span>Ledgers, Cashbooks &amp; Documents</span> in One Workspace.</h1>
-        <p>
-          Log in with your Super Admin credentials or create a new account to manage Cashbook, Ledgers,
-          Balance Sheet, Stock Evaluation, Receipts, Catalogs, and Business Documents with file/image attachments and downloads.
-        </p>
-        <div class="feature-pills">
-          <span class="pill">Cashbook &amp; Ledgers</span>
-          <span class="pill">Balance Sheet</span>
-          <span class="pill">Stock Evaluation</span>
-          <span class="pill">Receipts &amp; Vouchers</span>
-          <span class="pill">Product Catalogs</span>
-          <span class="pill">Files, Images &amp; Downloads</span>
-        </div>
+  res.json({ record: sanitizeRecord(record) });
+});
 
-        <div class="admin-box">
-          <strong>Super Admin Credentials</strong><br />
-          Email: <code>admin@ledger.local</code><br />
-          Password: <code>LedgerAdmin#2026</code><br />
-          <button type="button" class="btn-secondary btn-sm" id="fillAdminBtn" style="margin-top:8px;">Fill Super Admin Login</button>
-        </div>
+app.delete('/api/records/:id', authMiddleware, (req, res) => {
+  const store = readStore();
+  const idx = store.records.findIndex((r) => r._id === req.params.id && r.userId === req.userId);
+  if (idx === -1) return res.status(404).json({ error: 'Record not found' });
+  store.records.splice(idx, 1);
+  writeStore(store);
+  res.json({ success: true });
+});
 
-        <div id="dbStatusBanner" class="alert info"></div>
-      </div>
+app.get('/api/records/:id/attachments/:attId', authMiddleware, (req, res) => {
+  const store = readStore();
+  const record = store.records.find((r) => r._id === req.params.id && r.userId === req.userId);
+  if (!record) return res.status(404).json({ error: 'Record not found' });
 
-      <div class="auth-card">
-        <div class="auth-tabs">
-          <button type="button" id="tabLogin" class="auth-tab active">Log In</button>
-          <button type="button" id="tabRegister" class="auth-tab">Create Account</button>
-        </div>
+  const att = (record.attachments || []).find((a) => a._id === req.params.attId);
+  if (!att) return res.status(404).json({ error: 'Attachment not found' });
 
-        <div id="authAlert" class="alert"></div>
+  const buffer = Buffer.from(att.dataBase64, 'base64');
+  res.setHeader('Content-Type', att.mimetype || 'application/octet-stream');
+  const disposition = req.query.inline === '1' ? 'inline' : 'attachment';
+  res.setHeader('Content-Disposition', `${disposition}; filename="${encodeURIComponent(att.filename)}"`);
+  res.send(buffer);
+});
 
-        <form id="loginForm">
-          <div class="form-group">
-            <label for="loginEmail">Email Address</label>
-            <input type="email" id="loginEmail" placeholder="admin@ledger.local" required />
-          </div>
-          <div class="form-group">
-            <label for="loginPassword">Password</label>
-            <input type="password" id="loginPassword" placeholder="Enter password" required />
-          </div>
-          <button type="submit" class="btn-primary" id="loginSubmitBtn" style="width:100%; margin-top:6px;">Log In to Ledger</button>
-        </form>
+app.get('*', (req, res) => {
+  res.sendFile(path.join(__dirname, 'public', 'index.html'));
+});
 
-        <form id="registerForm" style="display:none;">
-          <div class="form-group">
-            <label for="regBusiness">Business / Company Name</label>
-            <input type="text" id="regBusiness" placeholder="e.g. Nyamira General Supplies" required />
-          </div>
-          <div class="form-group">
-            <label for="regName">Your Full Name</label>
-            <input type="text" id="regName" placeholder="e.g. Caleb Orandi" required />
-          </div>
-          <div class="grid-2">
-            <div class="form-group">
-              <label for="regEmail">Email Address</label>
-              <input type="email" id="regEmail" placeholder="you@business.com" required />
-            </div>
-            <div class="form-group">
-              <label for="regCurrency">Currency</label>
-              <select id="regCurrency">
-                <option value="KES">KES (Kenyan Shilling)</option>
-                <option value="USD">USD ($)</option>
-                <option value="EUR">EUR (€)</option>
-                <option value="GBP">GBP (£)</option>
-                <option value="UGX">UGX</option>
-                <option value="TZS">TZS</option>
-              </select>
-            </div>
-          </div>
-          <div class="form-group">
-            <label for="regPassword">Create Password</label>
-            <input type="password" id="regPassword" minlength="6" placeholder="Minimum 6 characters" required />
-          </div>
-          <button type="submit" class="btn-primary" id="registerSubmitBtn" style="width:100%; margin-top:6px;">Create Account</button>
-        </form>
-      </div>
-    </section>
-  </div>
-
-  <div id="appShell" class="app-shell">
-    <aside id="sidebar" class="sidebar">
-      <div class="brand">
-        <div class="brand-badge">L</div>
-        <div>
-          <div>Ledger</div>
-          <div id="sidebarBizName" style="font-size:11px; color:var(--muted); font-weight:500;">Business Suite</div>
-        </div>
-      </div>
-
-      <nav class="nav-list">
-        <button type="button" class="nav-item active" data-view="dashboard">Dashboard</button>
-        <button type="button" class="nav-item" data-view="cashbook">Cashbook</button>
-        <button type="button" class="nav-item" data-view="ledgers">Ledgers</button>
-        <button type="button" class="nav-item" data-view="balancesheet">Balance Sheet</button>
-        <button type="button" class="nav-item" data-view="stock">Stock Evaluation</button>
-        <button type="button" class="nav-item" data-view="receipts">Receipts</button>
-        <button type="button" class="nav-item" data-view="catalogs">Catalogs</button>
-        <button type="button" class="nav-item" data-view="documents">Business Documents</button>
-      </nav>
-
-      <div style="border-top:1px solid var(--border); padding-top:12px;">
-        <div id="sidebarUserEmail" style="font-size:12px; color:var(--muted); margin-bottom:8px; word-break:break-all;"></div>
-        <button type="button" class="btn-secondary" id="logoutBtn" style="width:100%;">Log Out</button>
-      </div>
-    </aside>
-
-    <main class="main-area">
-      <div class="topbar">
-        <div style="display:flex; align-items:center; gap:10px;">
-          <button type="button" class="btn-secondary mobile-menu-btn" id="mobileMenuBtn">Menu</button>
-          <div>
-            <h2 id="pageTitle" style="font-size:22px;">Dashboard</h2>
-            <p id="pageSubtitle" style="font-size:13px; color:var(--muted);">Real-time overview of your business finances &amp; documents</p>
-          </div>
-        </div>
-        <div style="display:flex; gap:8px; flex-wrap:wrap;">
-          <button type="button" class="btn-secondary" id="exportCsvBtn">Download CSV</button>
-          <button type="button" class="btn-primary" id="primaryAddBtn">+ Add Entry</button>
-        </div>
-      </div>
-
-      <section id="dashboardView">
-        <div class="kpi-grid">
-          <div class="kpi-card">
-            <div class="kpi-label">Net Cash Balance</div>
-            <div class="kpi-val" id="kpiCash">0.00</div>
-            <div class="kpi-sub" id="kpiCashSub">In: 0 | Out: 0</div>
-          </div>
-          <div class="kpi-card">
-            <div class="kpi-label">Stock Valuation</div>
-            <div class="kpi-val" id="kpiStock">0.00</div>
-            <div class="kpi-sub">Closing inventory value</div>
-          </div>
-          <div class="kpi-card">
-            <div class="kpi-label">Receipts Recorded</div>
-            <div class="kpi-val" id="kpiReceipts">0.00</div>
-            <div class="kpi-sub">Total invoiced / receipted</div>
-          </div>
-          <div class="kpi-card">
-            <div class="kpi-label">Balance Sheet Assets</div>
-            <div class="kpi-val" id="kpiAssets">0.00</div>
-            <div class="kpi-sub" id="kpiLiabilitiesSub">Liabilities: 0</div>
-          </div>
-          <div class="kpi-card">
-            <div class="kpi-label">Saved Documents</div>
-            <div class="kpi-val" id="kpiDocs">0</div>
-            <div class="kpi-sub">Across all modules</div>
-          </div>
-        </div>
-
-        <div class="toolbar">
-          <strong>Quick Create Business Document</strong>
-          <div class="toolbar-right">
-            <button type="button" class="btn-secondary btn-sm" data-quick="cashbook">+ Cashbook Entry</button>
-            <button type="button" class="btn-secondary btn-sm" data-quick="ledgers">+ Ledger Entry</button>
-            <button type="button" class="btn-secondary btn-sm" data-quick="balancesheet">+ Balance Sheet Item</button>
-            <button type="button" class="btn-secondary btn-sm" data-quick="stock">+ Stock Item</button>
-            <button type="button" class="btn-secondary btn-sm" data-quick="receipts">+ Receipt</button>
-            <button type="button" class="btn-secondary btn-sm" data-quick="catalogs">+ Catalog Product</button>
-            <button type="button" class="btn-secondary btn-sm" data-quick="documents">+ Business Doc</button>
-          </div>
-        </div>
-
-        <div class="table-wrap">
-          <table>
-            <thead>
-              <tr>
-                <th>Date</th>
-                <th>Module</th>
-                <th>Title / Particulars</th>
-                <th>Party / Account</th>
-                <th>Amount / Value</th>
-                <th>Attachments</th>
-                <th>Actions</th>
-              </tr>
-            </thead>
-            <tbody id="recentTableBody">
-              <tr><td colspan="7" style="text-align:center; color:var(--muted);">Loading records...</td></tr>
-            </tbody>
-          </table>
-        </div>
-      </section>
-
-      <section id="moduleView" style="display:none;">
-        <div id="moduleSummaryBar" class="kpi-grid" style="margin-bottom:16px;"></div>
-
-        <div class="toolbar">
-          <div class="toolbar-left">
-            <input type="text" id="searchInput" placeholder="Search by title, reference, party, or notes..." style="max-width:320px;" />
-            <select id="statusFilter" style="max-width:170px;">
-              <option value="">All Statuses</option>
-              <option value="Active">Active</option>
-              <option value="Paid">Paid</option>
-              <option value="Pending">Pending</option>
-              <option value="Asset">Asset</option>
-              <option value="Liability">Liability</option>
-              <option value="Equity">Equity</option>
-            </select>
-          </div>
-          <div class="toolbar-right">
-            <button type="button" class="btn-secondary btn-sm" id="printReportBtn">Print / Save PDF</button>
-          </div>
-        </div>
-
-        <div class="table-wrap">
-          <table>
-            <thead id="moduleTableHead"></thead>
-            <tbody id="moduleTableBody"></tbody>
-          </table>
-        </div>
-      </section>
-    </main>
-  </div>
-
-  <div id="recordModal" class="modal-backdrop">
-    <div class="modal">
-      <div class="modal-header">
-        <h3 id="modalTitle">Add Business Entry</h3>
-        <button type="button" class="btn-secondary btn-sm" id="closeModalBtn">X</button>
-      </div>
-
-      <form id="recordForm">
-        <input type="hidden" id="editRecordId" />
-        <div class="grid-2">
-          <div class="form-group">
-            <label for="recModule">Section / Module</label>
-            <select id="recModule">
-              <option value="cashbook">Cashbook</option>
-              <option value="ledgers">Ledgers</option>
-              <option value="balancesheet">Balance Sheet</option>
-              <option value="stock">Stock Evaluation</option>
-              <option value="receipts">Receipts</option>
-              <option value="catalogs">Catalogs</option>
-              <option value="documents">Business Documents</option>
-            </select>
-          </div>
-          <div class="form-group">
-            <label for="recDate">Date</label>
-            <input type="date" id="recDate" required />
-          </div>
-        </div>
-
-        <div class="grid-2">
-          <div class="form-group">
-            <label for="recTitle" id="lblTitle">Title / Particulars</label>
-            <input type="text" id="recTitle" placeholder="e.g. Client Payment / Office Rent" required />
-          </div>
-  
+ensureStore();
+app.listen(PORT, () => {
+  console.log(`Ledger server running on port ${PORT} | Super Admin: ${ADMIN_EMAIL}`);
+});
+                                         
