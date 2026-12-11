@@ -16,12 +16,10 @@
       --primary-hover: #059669;
       --accent: #3b82f6;
       --danger: #ef4444;
-      --warning: #f59e0b;
       --radius: 12px;
     }
     * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; }
     body { background: var(--bg); color: var(--text); min-height: 100vh; }
-    a { color: var(--primary); text-decoration: none; }
     button { cursor: pointer; border: none; border-radius: 8px; font-weight: 600; transition: 0.15s; }
     input, select, textarea {
       width: 100%; padding: 10px 12px; border-radius: 8px; border: 1px solid var(--border);
@@ -30,16 +28,13 @@
     input:focus, select:focus, textarea:focus { outline: 2px solid var(--primary); border-color: transparent; }
     label { display: block; font-size: 13px; color: var(--muted); margin-bottom: 5px; font-weight: 500; }
 
-    /* Buttons */
     .btn-primary { background: var(--primary); color: #052e16; padding: 10px 16px; }
     .btn-primary:hover { background: var(--primary-hover); color: #fff; }
     .btn-secondary { background: var(--surface-2); color: var(--text); padding: 9px 14px; border: 1px solid var(--border); }
     .btn-secondary:hover { background: var(--border); }
-    .btn-accent { background: var(--accent); color: #fff; padding: 9px 14px; }
     .btn-danger { background: rgba(239,68,68,0.15); color: #fca5a5; padding: 7px 10px; border: 1px solid rgba(239,68,68,0.3); }
     .btn-sm { padding: 6px 10px; font-size: 12px; }
 
-    /* Landing / Opening Page */
     .landing-nav {
       display: flex; justify-content: space-between; align-items: center;
       padding: 18px 6%; border-bottom: 1px solid var(--border); background: rgba(15,23,42,0.95);
@@ -75,7 +70,6 @@
     .alert.error { display: block; background: rgba(239,68,68,0.15); border: 1px solid var(--danger); color: #fecaca; }
     .alert.info { display: block; background: rgba(59,130,246,0.15); border: 1px solid var(--accent); color: #bfdbfe; }
 
-    /* App Layout */
     .app-shell { display: none; min-height: 100vh; }
     .sidebar {
       width: 250px; background: var(--surface); border-right: 1px solid var(--border);
@@ -102,14 +96,12 @@
       .mobile-menu-btn { display: inline-flex; }
     }
 
-    /* Dashboard Cards */
     .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 14px; margin-bottom: 24px; }
     .kpi-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 18px; }
     .kpi-label { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.5px; }
     .kpi-val { font-size: 24px; font-weight: 800; margin-top: 6px; }
     .kpi-sub { font-size: 12px; color: var(--primary); margin-top: 4px; }
 
-    /* Toolbar & Table */
     .toolbar {
       display: flex; justify-content: space-between; align-items: center; gap: 10px;
       flex-wrap: wrap; margin-bottom: 16px; background: var(--surface); padding: 14px;
@@ -128,9 +120,7 @@
     .badge { padding: 3px 9px; border-radius: 999px; font-size: 11px; font-weight: 700; background: var(--surface-2); }
     .badge-green { background: rgba(16,185,129,0.18); color: #6ee7b7; }
     .badge-blue { background: rgba(59,130,246,0.18); color: #93c5fd; }
-    .badge-amber { background: rgba(245,158,11,0.18); color: #fcd34d; }
 
-    /* Modal */
     .modal-backdrop {
       position: fixed; inset: 0; background: rgba(0,0,0,0.7); display: none;
       place-items: center; padding: 16px; z-index: 50; overflow-y: auto;
@@ -147,12 +137,10 @@
       display: inline-flex; align-items: center; gap: 6px; background: var(--bg);
       border: 1px solid var(--border); padding: 5px 10px; border-radius: 7px; font-size: 12px; margin: 4px 4px 0 0;
     }
-    .thumb-img { width: 42px; height: 42px; object-fit: cover; border-radius: 6px; border: 1px solid var(--border); }
   </style>
 </head>
 <body>
 
-  <!-- ==================== 1. OPENING / LANDING PAGE ==================== -->
   <div id="landingPage">
     <header class="landing-nav">
       <div class="brand">
@@ -169,18 +157,18 @@
       <div>
         <h1>All Your Business <span>Ledgers, Cashbooks & Documents</span> in One Workspace.</h1>
         <p>
-          Manage daily cashbooks, general ledgers, live balance sheets, stock valuation, official receipts,
-          product catalogs, and editable business documents—complete with file &amp; image attachments and instant downloads.
+          Create your account to access cashbooks, general ledgers, live balance sheets, stock valuation,
+          official receipts, product catalogs, and editable business documents with file/image attachments and downloads.
         </p>
         <div class="feature-pills">
-          <span class="pill">📒 Cashbook &amp; Ledgers</span>
-          <span class="pill">⚖️ Balance Sheet</span>
-          <span class="pill">📦 Stock Evaluation</span>
-          <span class="pill">🧾 Receipts &amp; Vouchers</span>
-          <span class="pill">🛍️ Product Catalogs</span>
-          <span class="pill">📎 Files, Images &amp; Downloads</span>
+          <span class="pill">Cashbook &amp; Ledgers</span>
+          <span class="pill">Balance Sheet</span>
+          <span class="pill">Stock Evaluation</span>
+          <span class="pill">Receipts &amp; Vouchers</span>
+          <span class="pill">Product Catalogs</span>
+          <span class="pill">Files, Images &amp; Downloads</span>
         </div>
-        <div id="dbStatusBanner" class="alert info" style="display:none;"></div>
+        <div id="dbStatusBanner" class="alert info"></div>
       </div>
 
       <div class="auth-card">
@@ -191,7 +179,6 @@
 
         <div id="authAlert" class="alert"></div>
 
-        <!-- Login Form -->
         <form id="loginForm" onsubmit="handleLogin(event)">
           <div class="form-group">
             <label>Email Address</label>
@@ -204,7 +191,6 @@
           <button type="submit" class="btn-primary" style="width:100%; margin-top:6px;">Log In to Ledger</button>
         </form>
 
-        <!-- Register Form -->
         <form id="registerForm" style="display:none;" onsubmit="handleRegister(event)">
           <div class="form-group">
             <label>Business / Company Name</label>
@@ -241,7 +227,6 @@
     </section>
   </div>
 
-  <!-- ==================== 2. MAIN WORKSPACE SHELL ==================== -->
   <div id="appShell" class="app-shell">
     <aside id="sidebar" class="sidebar">
       <div class="brand">
@@ -253,14 +238,14 @@
       </div>
 
       <nav class="nav-list">
-        <button class="nav-item active" data-view="dashboard" onclick="navigate('dashboard')">📊 Dashboard</button>
-        <button class="nav-item" data-view="cashbook" onclick="navigate('cashbook')">💵 Cashbook</button>
-        <button class="nav-item" data-view="ledgers" onclick="navigate('ledgers')">📒 Ledgers</button>
-        <button class="nav-item" data-view="balancesheet" onclick="navigate('balancesheet')">⚖️ Balance Sheet</button>
-        <button class="nav-item" data-view="stock" onclick="navigate('stock')">📦 Stock Evaluation</button>
-        <button class="nav-item" data-view="receipts" onclick="navigate('receipts')">🧾 Receipts</button>
-        <button class="nav-item" data-view="catalogs" onclick="navigate('catalogs')">🛍️ Catalogs</button>
-        <button class="nav-item" data-view="documents" onclick="navigate('documents')">📁 Business Documents</button>
+        <button class="nav-item active" data-view="dashboard" onclick="navigate('dashboard')">Dashboard</button>
+        <button class="nav-item" data-view="cashbook" onclick="navigate('cashbook')">Cashbook</button>
+        <button class="nav-item" data-view="ledgers" onclick="navigate('ledgers')">Ledgers</button>
+        <button class="nav-item" data-view="balancesheet" onclick="navigate('balancesheet')">Balance Sheet</button>
+        <button class="nav-item" data-view="stock" onclick="navigate('stock')">Stock Evaluation</button>
+        <button class="nav-item" data-view="receipts" onclick="navigate('receipts')">Receipts</button>
+        <button class="nav-item" data-view="catalogs" onclick="navigate('catalogs')">Catalogs</button>
+        <button class="nav-item" data-view="documents" onclick="navigate('documents')">Business Documents</button>
       </nav>
 
       <div style="border-top:1px solid var(--border); padding-top:12px;">
@@ -272,19 +257,18 @@
     <main class="main-area">
       <div class="topbar">
         <div style="display:flex; align-items:center; gap:10px;">
-          <button class="btn-secondary mobile-menu-btn" onclick="toggleSidebar()">☰</button>
+          <button class="btn-secondary mobile-menu-btn" onclick="toggleSidebar()">Menu</button>
           <div>
             <h2 id="pageTitle" style="font-size:22px;">Dashboard</h2>
             <p id="pageSubtitle" style="font-size:13px; color:var(--muted);">Real-time overview of your business finances &amp; documents</p>
           </div>
         </div>
         <div style="display:flex; gap:8px; flex-wrap:wrap;">
-          <button class="btn-secondary" onclick="exportCurrentCSV()">⬇ Download CSV</button>
+          <button class="btn-secondary" onclick="exportCurrentCSV()">Download CSV</button>
           <button class="btn-primary" id="primaryAddBtn" onclick="openRecordModal()">+ Add Entry</button>
         </div>
       </div>
 
-      <!-- DASHBOARD VIEW -->
       <section id="dashboardView">
         <div class="kpi-grid">
           <div class="kpi-card">
@@ -347,7 +331,6 @@
         </div>
       </section>
 
-      <!-- MODULE LIST VIEW -->
       <section id="moduleView" style="display:none;">
         <div id="moduleSummaryBar" class="kpi-grid" style="margin-bottom:16px;"></div>
 
@@ -365,7 +348,7 @@
             </select>
           </div>
           <div class="toolbar-right">
-            <button class="btn-secondary btn-sm" onclick="downloadModuleReport()">🖨 Download Full Report</button>
+            <button class="btn-secondary btn-sm" onclick="downloadModuleReport()">Print / Save PDF</button>
           </div>
         </div>
 
@@ -379,12 +362,11 @@
     </main>
   </div>
 
-  <!-- ==================== 3. ADD / EDIT RECORD & FILE MODAL ==================== -->
   <div id="recordModal" class="modal-backdrop">
     <div class="modal">
       <div class="modal-header">
         <h3 id="modalTitle">Add Business Entry</h3>
-        <button class="btn-secondary btn-sm" onclick="closeRecordModal()">✕</button>
+        <button class="btn-secondary btn-sm" onclick="closeRecordModal()">X</button>
       </div>
 
       <form id="recordForm" onsubmit="saveRecord(event)">
@@ -401,4 +383,27 @@
               <option value="catalogs">Catalogs</option>
               <option value="documents">Business Documents</option>
             </select>
-     
+          </div>
+          <div class="form-group">
+            <label>Date</label>
+            <input type="date" id="recDate" required />
+          </div>
+        </div>
+
+        <div class="grid-2">
+          <div class="form-group">
+            <label id="lblTitle">Title / Particulars</label>
+            <input type="text" id="recTitle" placeholder="e.g. Client Payment / Office Rent" required />
+          </div>
+          <div class="form-group">
+            <label id="lblReference">Reference / Voucher / SKU No.</label>
+            <input type="text" id="recReference" placeholder="e.g. RCP-001 or SKU-104" />
+          </div>
+        </div>
+
+        <div class="grid-2">
+          <div class="form-group">
+            <label id="lblParty">Customer / Supplier / Account Name</label>
+            <input type="text" id="recParty" placeholder="e.g. Cash Account / ABC Suppliers" />
+          </div>
+          <div class="form-group
