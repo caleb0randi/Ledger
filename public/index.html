@@ -46,18 +46,23 @@
       display: grid; place-items: center; font-weight: 900; font-size: 18px;
     }
     .hero {
-      max-width: 1120px; margin: 0 auto; padding: 56px 20px 40px;
+      max-width: 1120px; margin: 0 auto; padding: 48px 20px 40px;
       display: grid; grid-template-columns: 1.15fr 0.85fr; gap: 36px; align-items: center;
     }
-    @media (max-width: 860px) { .hero { grid-template-columns: 1fr; padding-top: 32px; } }
+    @media (max-width: 860px) { .hero { grid-template-columns: 1fr; padding-top: 28px; } }
     .hero h1 { font-size: clamp(28px, 4vw, 44px); line-height: 1.15; margin-bottom: 16px; }
     .hero h1 span { color: var(--primary); }
-    .hero p { color: var(--muted); font-size: 16px; line-height: 1.6; margin-bottom: 24px; }
-    .feature-pills { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 24px; }
+    .hero p { color: var(--muted); font-size: 16px; line-height: 1.6; margin-bottom: 20px; }
+    .feature-pills { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 20px; }
     .pill {
       background: var(--surface); border: 1px solid var(--border); padding: 6px 12px;
       border-radius: 999px; font-size: 13px; color: #cbd5e1;
     }
+    .admin-box {
+      background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
+      padding: 16px; margin-bottom: 16px; font-size: 13px; line-height: 1.6;
+    }
+    .admin-box code { background: var(--bg); padding: 2px 6px; border-radius: 4px; color: #6ee7b7; }
     .auth-card {
       background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
       padding: 26px; box-shadow: 0 20px 40px rgba(0,0,0,0.35);
@@ -148,17 +153,17 @@
         <span>Ledger</span>
       </div>
       <div style="display:flex; gap:10px;">
-        <button class="btn-secondary" onclick="switchAuthTab('login')">Log In</button>
-        <button class="btn-primary" onclick="switchAuthTab('register')">Create Account</button>
+        <button type="button" class="btn-secondary" id="navLoginBtn">Log In</button>
+        <button type="button" class="btn-primary" id="navRegisterBtn">Create Account</button>
       </div>
     </header>
 
     <section class="hero">
       <div>
-        <h1>All Your Business <span>Ledgers, Cashbooks & Documents</span> in One Workspace.</h1>
+        <h1>All Your Business <span>Ledgers, Cashbooks &amp; Documents</span> in One Workspace.</h1>
         <p>
-          Create your account to access cashbooks, general ledgers, live balance sheets, stock valuation,
-          official receipts, product catalogs, and editable business documents with file/image attachments and downloads.
+          Log in with your Super Admin credentials or create a new account to manage Cashbook, Ledgers,
+          Balance Sheet, Stock Evaluation, Receipts, Catalogs, and Business Documents with file/image attachments and downloads.
         </p>
         <div class="feature-pills">
           <span class="pill">Cashbook &amp; Ledgers</span>
@@ -168,45 +173,53 @@
           <span class="pill">Product Catalogs</span>
           <span class="pill">Files, Images &amp; Downloads</span>
         </div>
+
+        <div class="admin-box">
+          <strong>Super Admin Credentials</strong><br />
+          Email: <code>admin@ledger.local</code><br />
+          Password: <code>LedgerAdmin#2026</code><br />
+          <button type="button" class="btn-secondary btn-sm" id="fillAdminBtn" style="margin-top:8px;">Fill Super Admin Login</button>
+        </div>
+
         <div id="dbStatusBanner" class="alert info"></div>
       </div>
 
       <div class="auth-card">
         <div class="auth-tabs">
-          <button id="tabLogin" class="auth-tab active" onclick="switchAuthTab('login')">Log In</button>
-          <button id="tabRegister" class="auth-tab" onclick="switchAuthTab('register')">Create Account</button>
+          <button type="button" id="tabLogin" class="auth-tab active">Log In</button>
+          <button type="button" id="tabRegister" class="auth-tab">Create Account</button>
         </div>
 
         <div id="authAlert" class="alert"></div>
 
-        <form id="loginForm" onsubmit="handleLogin(event)">
+        <form id="loginForm">
           <div class="form-group">
-            <label>Email Address</label>
-            <input type="email" id="loginEmail" placeholder="owner@business.com" required />
+            <label for="loginEmail">Email Address</label>
+            <input type="email" id="loginEmail" placeholder="admin@ledger.local" required />
           </div>
           <div class="form-group">
-            <label>Password</label>
+            <label for="loginPassword">Password</label>
             <input type="password" id="loginPassword" placeholder="Enter password" required />
           </div>
-          <button type="submit" class="btn-primary" style="width:100%; margin-top:6px;">Log In to Ledger</button>
+          <button type="submit" class="btn-primary" id="loginSubmitBtn" style="width:100%; margin-top:6px;">Log In to Ledger</button>
         </form>
 
-        <form id="registerForm" style="display:none;" onsubmit="handleRegister(event)">
+        <form id="registerForm" style="display:none;">
           <div class="form-group">
-            <label>Business / Company Name</label>
+            <label for="regBusiness">Business / Company Name</label>
             <input type="text" id="regBusiness" placeholder="e.g. Nyamira General Supplies" required />
           </div>
           <div class="form-group">
-            <label>Your Full Name</label>
+            <label for="regName">Your Full Name</label>
             <input type="text" id="regName" placeholder="e.g. Caleb Orandi" required />
           </div>
           <div class="grid-2">
             <div class="form-group">
-              <label>Email Address</label>
+              <label for="regEmail">Email Address</label>
               <input type="email" id="regEmail" placeholder="you@business.com" required />
             </div>
             <div class="form-group">
-              <label>Currency</label>
+              <label for="regCurrency">Currency</label>
               <select id="regCurrency">
                 <option value="KES">KES (Kenyan Shilling)</option>
                 <option value="USD">USD ($)</option>
@@ -218,10 +231,10 @@
             </div>
           </div>
           <div class="form-group">
-            <label>Create Password</label>
+            <label for="regPassword">Create Password</label>
             <input type="password" id="regPassword" minlength="6" placeholder="Minimum 6 characters" required />
           </div>
-          <button type="submit" class="btn-primary" style="width:100%; margin-top:6px;">Create Business Account</button>
+          <button type="submit" class="btn-primary" id="registerSubmitBtn" style="width:100%; margin-top:6px;">Create Account</button>
         </form>
       </div>
     </section>
@@ -238,34 +251,34 @@
       </div>
 
       <nav class="nav-list">
-        <button class="nav-item active" data-view="dashboard" onclick="navigate('dashboard')">Dashboard</button>
-        <button class="nav-item" data-view="cashbook" onclick="navigate('cashbook')">Cashbook</button>
-        <button class="nav-item" data-view="ledgers" onclick="navigate('ledgers')">Ledgers</button>
-        <button class="nav-item" data-view="balancesheet" onclick="navigate('balancesheet')">Balance Sheet</button>
-        <button class="nav-item" data-view="stock" onclick="navigate('stock')">Stock Evaluation</button>
-        <button class="nav-item" data-view="receipts" onclick="navigate('receipts')">Receipts</button>
-        <button class="nav-item" data-view="catalogs" onclick="navigate('catalogs')">Catalogs</button>
-        <button class="nav-item" data-view="documents" onclick="navigate('documents')">Business Documents</button>
+        <button type="button" class="nav-item active" data-view="dashboard">Dashboard</button>
+        <button type="button" class="nav-item" data-view="cashbook">Cashbook</button>
+        <button type="button" class="nav-item" data-view="ledgers">Ledgers</button>
+        <button type="button" class="nav-item" data-view="balancesheet">Balance Sheet</button>
+        <button type="button" class="nav-item" data-view="stock">Stock Evaluation</button>
+        <button type="button" class="nav-item" data-view="receipts">Receipts</button>
+        <button type="button" class="nav-item" data-view="catalogs">Catalogs</button>
+        <button type="button" class="nav-item" data-view="documents">Business Documents</button>
       </nav>
 
       <div style="border-top:1px solid var(--border); padding-top:12px;">
         <div id="sidebarUserEmail" style="font-size:12px; color:var(--muted); margin-bottom:8px; word-break:break-all;"></div>
-        <button class="btn-secondary" style="width:100%;" onclick="logout()">Log Out</button>
+        <button type="button" class="btn-secondary" id="logoutBtn" style="width:100%;">Log Out</button>
       </div>
     </aside>
 
     <main class="main-area">
       <div class="topbar">
         <div style="display:flex; align-items:center; gap:10px;">
-          <button class="btn-secondary mobile-menu-btn" onclick="toggleSidebar()">Menu</button>
+          <button type="button" class="btn-secondary mobile-menu-btn" id="mobileMenuBtn">Menu</button>
           <div>
             <h2 id="pageTitle" style="font-size:22px;">Dashboard</h2>
             <p id="pageSubtitle" style="font-size:13px; color:var(--muted);">Real-time overview of your business finances &amp; documents</p>
           </div>
         </div>
         <div style="display:flex; gap:8px; flex-wrap:wrap;">
-          <button class="btn-secondary" onclick="exportCurrentCSV()">Download CSV</button>
-          <button class="btn-primary" id="primaryAddBtn" onclick="openRecordModal()">+ Add Entry</button>
+          <button type="button" class="btn-secondary" id="exportCsvBtn">Download CSV</button>
+          <button type="button" class="btn-primary" id="primaryAddBtn">+ Add Entry</button>
         </div>
       </div>
 
@@ -301,13 +314,13 @@
         <div class="toolbar">
           <strong>Quick Create Business Document</strong>
           <div class="toolbar-right">
-            <button class="btn-secondary btn-sm" onclick="quickCreate('cashbook')">+ Cashbook Entry</button>
-            <button class="btn-secondary btn-sm" onclick="quickCreate('ledgers')">+ Ledger Entry</button>
-            <button class="btn-secondary btn-sm" onclick="quickCreate('balancesheet')">+ Balance Sheet Item</button>
-            <button class="btn-secondary btn-sm" onclick="quickCreate('stock')">+ Stock Item</button>
-            <button class="btn-secondary btn-sm" onclick="quickCreate('receipts')">+ Receipt</button>
-            <button class="btn-secondary btn-sm" onclick="quickCreate('catalogs')">+ Catalog Product</button>
-            <button class="btn-secondary btn-sm" onclick="quickCreate('documents')">+ Business Doc</button>
+            <button type="button" class="btn-secondary btn-sm" data-quick="cashbook">+ Cashbook Entry</button>
+            <button type="button" class="btn-secondary btn-sm" data-quick="ledgers">+ Ledger Entry</button>
+            <button type="button" class="btn-secondary btn-sm" data-quick="balancesheet">+ Balance Sheet Item</button>
+            <button type="button" class="btn-secondary btn-sm" data-quick="stock">+ Stock Item</button>
+            <button type="button" class="btn-secondary btn-sm" data-quick="receipts">+ Receipt</button>
+            <button type="button" class="btn-secondary btn-sm" data-quick="catalogs">+ Catalog Product</button>
+            <button type="button" class="btn-secondary btn-sm" data-quick="documents">+ Business Doc</button>
           </div>
         </div>
 
@@ -336,8 +349,8 @@
 
         <div class="toolbar">
           <div class="toolbar-left">
-            <input type="text" id="searchInput" placeholder="Search by title, reference, party, or notes..." oninput="renderModuleTable()" style="max-width:320px;" />
-            <select id="statusFilter" onchange="renderModuleTable()" style="max-width:170px;">
+            <input type="text" id="searchInput" placeholder="Search by title, reference, party, or notes..." style="max-width:320px;" />
+            <select id="statusFilter" style="max-width:170px;">
               <option value="">All Statuses</option>
               <option value="Active">Active</option>
               <option value="Paid">Paid</option>
@@ -348,7 +361,7 @@
             </select>
           </div>
           <div class="toolbar-right">
-            <button class="btn-secondary btn-sm" onclick="downloadModuleReport()">Print / Save PDF</button>
+            <button type="button" class="btn-secondary btn-sm" id="printReportBtn">Print / Save PDF</button>
           </div>
         </div>
 
@@ -366,15 +379,15 @@
     <div class="modal">
       <div class="modal-header">
         <h3 id="modalTitle">Add Business Entry</h3>
-        <button class="btn-secondary btn-sm" onclick="closeRecordModal()">X</button>
+        <button type="button" class="btn-secondary btn-sm" id="closeModalBtn">X</button>
       </div>
 
-      <form id="recordForm" onsubmit="saveRecord(event)">
+      <form id="recordForm">
         <input type="hidden" id="editRecordId" />
         <div class="grid-2">
           <div class="form-group">
-            <label>Section / Module</label>
-            <select id="recModule" onchange="adaptFormLabels()">
+            <label for="recModule">Section / Module</label>
+            <select id="recModule">
               <option value="cashbook">Cashbook</option>
               <option value="ledgers">Ledgers</option>
               <option value="balancesheet">Balance Sheet</option>
@@ -385,25 +398,14 @@
             </select>
           </div>
           <div class="form-group">
-            <label>Date</label>
+            <label for="recDate">Date</label>
             <input type="date" id="recDate" required />
           </div>
         </div>
 
         <div class="grid-2">
           <div class="form-group">
-            <label id="lblTitle">Title / Particulars</label>
+            <label for="recTitle" id="lblTitle">Title / Particulars</label>
             <input type="text" id="recTitle" placeholder="e.g. Client Payment / Office Rent" required />
-          </div>
-          <div class="form-group">
-            <label id="lblReference">Reference / Voucher / SKU No.</label>
-            <input type="text" id="recReference" placeholder="e.g. RCP-001 or SKU-104" />
-          </div>
-        </div>
-
-        <div class="grid-2">
-          <div class="form-group">
-            <label id="lblParty">Customer / Supplier / Account Name</label>
-            <input type="text" id="recParty" placeholder="e.g. Cash Account / ABC Suppliers" />
-          </div>
-          <div class="form-group
+              </div>
+              
